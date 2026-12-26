@@ -1039,3 +1039,36 @@ test("learn() keeps the saved profile when a run finds no transitions", async ()
   assert.equal(storedProfile.samples.length, 1);
   assert.equal(res, saved);
 });
+
+test("loadSource() keeps song suggestions for the same playlist and clears them on switch", async () => {
+  const src = read("src/40-playlists.js");
+  const start = src.indexOf("  async function loadSource(");
+  const end = src.indexOf("\n  }", start) + 4;
+  assert.ok(start >= 0 && end > start, "loadSource() not found");
+
+  const sugg = [{ track: { uri: "spotify:track:s1" } }, { track: { uri: "spotify:track:s2" } }];
+  const state = { suggFor: "spotify:playlist:a", suggSeen: new Set(["x"]), suggSeenKeys: new Set(["k"]), songSugg: sugg, src: null };
+  const ctx = {
+    state,
+    playlistItems: async () => [],
+    safe: async (fn) => { try { return await fn(); } catch { return null; } },
+    P: { PlaylistAPI: { getMetadata: async () => ({ name: "PL" }) } },
+    store: () => ({}),
+    itemsToTracks: () => [],
+    pool: async () => {},
+    withTimeout: (p) => p,
+    MIX: {},
+    sig: () => "",
+    readTransitions: async () => {},
+  };
+  const loadSource = vm.runInNewContext(`(${src.slice(start, end)})`, ctx);
+
+  await loadSource("spotify:playlist:a");
+  assert.equal(state.songSugg, sugg);
+  assert.equal(state.suggSeen.size, 1);
+
+  await loadSource("spotify:playlist:b");
+  assert.equal(state.songSugg, null);
+  assert.equal(state.suggFor, "spotify:playlist:b");
+  assert.equal(state.suggSeen.size, 0);
+});
