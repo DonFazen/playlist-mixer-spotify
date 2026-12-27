@@ -1148,3 +1148,23 @@ test("knownArtists() does not cache when a request fails, and caches when all su
   assert.equal(saved.has("known"), true);
   assert.equal(saved.get("known").known.length, 2);
 });
+
+test("genre detection matches Hip-Hop and ignores travel, therapy and salt", () => {
+  const src = read("src/55-vorschlaege-mehr.js");
+  const start = src.indexOf("const GENRES = [");
+  const end = src.indexOf("];", start) + 2;
+  const ctx = vm.createContext({});
+  vm.runInContext(`${src.slice(start, end)}\nglobalThis.GENRES = GENRES;`, ctx);
+  const genre = (name) => ctx.GENRES.find((g) => g[0].test(name))?.[1];
+  assert.equal(genre("Hip-Hop"), "rap");
+  assert.equal(genre("Deutschrap"), "rap");
+  assert.equal(genre("RapCaviar"), "rap");
+  assert.equal(genre("Warehouse Techno"), "electronic");
+  assert.equal(genre("K-Pop"), "pop");
+  assert.equal(genre("Punk Rock"), "rock");
+  assert.equal(genre("Soulful"), "rnb");
+  assert.equal(genre("Travel"), undefined);
+  assert.equal(genre("Graveyard"), undefined);
+  assert.equal(genre("Therapy"), undefined);
+  assert.equal(genre("Salt"), undefined);
+});
